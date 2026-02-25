@@ -60,68 +60,6 @@ django-cms-service/
             └── test_api.py
 ```
 
----
-
-## Bugs Fixed
-
-The following issues were identified and corrected from the original codebase:
-
-### 1. `test_article_creation` missing `@pytest.mark.django_db`
-**File:** `tests/test_models.py`  
-**Problem:** The test accessed the database without the required pytest-django marker, causing it to fail with a database access error.  
-**Fix:** Added `@pytest.mark.django_db` to the test function.
-
-### 2. No `healthcheck` on the `db` service in `docker-compose.yml`
-**File:** `docker-compose.yml`  
-**Problem:** The `web` service could start before PostgreSQL was ready to accept connections, causing the `migrate` command to crash on a fresh boot.  
-**Fix:** Added a `pg_isready` healthcheck to the `db` service and changed `depends_on` to use `condition: service_healthy`.
-
-### 3. `SECRET_KEY` not validated on startup
-**File:** `config/settings.py`  
-**Problem:** If `SECRET_KEY` was missing from the environment, Django would use `None` silently, leading to cryptographic failures at runtime.  
-**Fix:** Added a startup check that raises `RuntimeError` immediately if the key is not set.
-
-### 4. Missing `MIDDLEWARE` and `TEMPLATES` in settings
-**File:** `config/settings.py`  
-**Problem:** Both were absent, meaning the admin, sessions, CSRF protection, and template rendering would all fail.  
-**Fix:** Added the standard Django middleware stack and template configuration.
-
-### 5. `ALLOWED_HOSTS = ["*"]` with no production override
-**File:** `config/settings.py`  
-**Problem:** Hardcoded wildcard is a security risk in production.  
-**Fix:** Read `ALLOWED_HOSTS` from the environment variable, defaulting to `"*"` only in development.
-
-### 6. Serializer used `fields = "__all__"` 
-**File:** `apps/content/serializers.py`  
-**Problem:** Any new model field (e.g. internal flags) would be automatically exposed in the API.  
-**Fix:** Replaced with an explicit field list: `["id", "title", "body", "status", "author", "created_at", "updated_at"]`.
-
-### 7. `Article` model had no `updated_at` field
-**File:** `apps/content/models.py`  
-**Problem:** No way to track when an article was last edited, which is needed for any CMS.  
-**Fix:** Added `updated_at = models.DateTimeField(auto_now=True)`.
-
-### 8. Ordering defined in the ViewSet queryset instead of `Meta`
-**File:** `apps/content/models.py` / `views.py`  
-**Problem:** Ordering on the queryset only applies through the ViewSet; admin and other querysets would not respect it.  
-**Fix:** Added `class Meta: ordering = ["-created_at"]` on the model and removed the redundant `.order_by()` from the ViewSet.
-
-### 9. No filtering, search, or ordering support
-**File:** `apps/content/views.py`, `config/settings.py`  
-**Problem:** No way to filter articles by status/author or search by title/body.  
-**Fix:** Added `django-filter` to requirements and configured `DjangoFilterBackend`, `SearchFilter`, and `OrderingFilter` both globally and on the ViewSet.
-
-### 10. `router.register()` missing `basename`
-**File:** `apps/content/urls.py`  
-**Problem:** Without `basename`, DRF cannot reliably generate URL names when the queryset is overridden.  
-**Fix:** Added `basename="article"` to `router.register(...)`.
-
-### 11. No tests for permission edge cases
-**File:** `apps/content/tests/test_api.py`  
-**Problem:** The most important guarantees of the API (non-authors cannot edit/delete, unauthenticated requests are rejected) were completely untested.  
-**Fix:** Added tests for unauthenticated create/list, cross-user edit forbidden (403), and cross-user delete forbidden (403).
-
----
 
 ## Getting Started
 
